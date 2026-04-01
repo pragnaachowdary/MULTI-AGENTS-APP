@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ContentForge — Multi-Agent Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0a0a0f;
+    --surface:   #111118;
+    --surface2:  #18181f;
+    --border:    #2a2a38;
+    --accent:    #7c5cfc;
+    --accent2:   #fc5c7d;
+    --accent3:   #5cf0b4;
+    --text:      #e8e8f0;
+    --muted:     #6b6b82;
+    --success:   #5cf0b4;
+    --warning:   #ffd166;
+    --error:     #ff6b6b;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --font-body: 'Instrument Serif', serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-head);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID NOISE BACKGROUND ─────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(124,92,252,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,92,252,.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  /* ── GLOW BLOBS ────────────────────────────────────────────── */
+  .blob {
+    position: fixed; border-radius: 50%; filter: blur(120px);
+    pointer-events: none; z-index: 0; opacity: .35;
+  }
+  .blob-1 { width: 600px; height: 600px; background: var(--accent);  top: -200px; left: -100px; }
+  .blob-2 { width: 500px; height: 500px; background: var(--accent2); bottom: -150px; right: -100px; }
+  .blob-3 { width: 400px; height: 400px; background: var(--accent3); top: 40%; left: 40%; opacity: .15; }
+
+  /* ── LAYOUT ────────────────────────────────────────────────── */
+  .wrap   { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── HEADER ────────────────────────────────────────────────── */
+  header {
+    padding: 40px 0 32px;
+    display: flex; align-items: center; gap: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-mark {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center; font-size: 22px; flex-shrink: 0;
+    box-shadow: 0 0 24px rgba(124,92,252,.4);
+  }
+  .logo-text h1  { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+  .logo-text span { font-size: 12px; color: var(--muted); font-family: var(--font-mono); letter-spacing: .08em; }
+  .badge {
+    margin-left: auto;
+    background: rgba(124,92,252,.15);
+    border: 1px solid rgba(124,92,252,.3);
+    color: var(--accent); padding: 6px 14px; border-radius: 20px;
+    font-size: 12px; font-family: var(--font-mono);
+  }
+
+  /* ── HERO INPUT ────────────────────────────────────────────── */
+  .hero { padding: 52px 0 36px; text-align: center; }
+  .hero h2 {
+    font-size: clamp(32px, 5vw, 56px); font-weight: 800;
+    line-height: 1.1; letter-spacing: -.02em; margin-bottom: 12px;
+  }
+  .hero h2 span {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p { color: var(--muted); font-family: var(--font-body); font-size: 18px; margin-bottom: 36px; font-style: italic; }
+
+  .input-group {
+    display: flex; gap: 12px; max-width: 680px; margin: 0 auto;
+  }
+  .input-group input {
+    flex: 1; padding: 16px 20px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; color: var(--text); font-family: var(--font-head);
+    font-size: 15px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .input-group input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,92,252,.2);
+  }
+  .input-group input::placeholder { color: var(--muted); }
+  .btn-run {
+    padding: 16px 28px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 12px; color: #fff;
+    font-family: var(--font-head); font-weight: 700; font-size: 15px;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 4px 24px rgba(124,92,252,.4);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-run:hover  { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(124,92,252,.5); }
+  .btn-run:active { transform: translateY(0); }
+  .btn-run:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  /* ── AGENTS PIPELINE ───────────────────────────────────────── */
+  .section-label {
+    font-size: 11px; font-family: var(--font-mono); letter-spacing: .12em;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  .agents-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 40px;
+  }
+  @media (max-width: 760px) { .agents-row { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 480px) { .agents-row { grid-template-columns: 1fr; } }
+
+  .agent-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px 16px;
+    transition: border-color .3s, box-shadow .3s, transform .3s;
+    position: relative; overflow: hidden;
+  }
+  .agent-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--card-color, var(--accent)) 0%, transparent 60%);
+    opacity: 0; transition: opacity .3s;
+  }
+  .agent-card.active  { border-color: var(--card-color, var(--accent)); box-shadow: 0 0 24px rgba(124,92,252,.25); }
+  .agent-card.active::before { opacity: .06; }
+  .agent-card.done    { border-color: var(--success); }
+  .agent-card.done .agent-status-dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .agent-card.active .agent-status-dot { background: var(--warning); box-shadow: 0 0 8px var(--warning); animation: pulse 1s infinite; }
+
+  .agent-icon  { font-size: 28px; margin-bottom: 10px; display: block; }
+  .agent-num   { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .agent-name  { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .agent-desc  { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .agent-status-dot {
+    position: absolute; top: 14px; right: 14px;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+    transition: background .3s, box-shadow .3s;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── PROGRESS BAR ──────────────────────────────────────────── */
+  .progress-wrap {
+    margin-bottom: 36px; display: none;
+  }
+  .progress-wrap.show { display: block; }
+  .progress-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+  .progress-header .step-label { color: var(--muted); font-family: var(--font-mono); }
+  .progress-header .pct        { color: var(--accent); font-family: var(--font-mono); }
+  .progress-bar {
+    height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 99px; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .5s ease;
+  }
+
+  /* ── OUTPUT PANELS ─────────────────────────────────────────── */
+  .output-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;
+  }
+  @media (max-width: 700px) { .output-grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    animation: fadeIn .4s ease forwards; opacity: 0;
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  .panel-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; background: var(--surface2);
+  }
+  .panel-header .ph-icon { font-size: 16px; }
+  .panel-header .ph-title { font-size: 13px; font-weight: 700; }
+  .panel-header .ph-tag {
+    margin-left: auto; font-family: var(--font-mono); font-size: 10px;
+    color: var(--muted); background: var(--bg); padding: 3px 8px; border-radius: 6px;
+  }
+  .panel-body { padding: 18px; max-height: 320px; overflow-y: auto; }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Research panel */
+  .fact-list { list-style: none; }
+  .fact-list li {
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px; line-height: 1.5; color: var(--text);
+    display: flex; gap: 8px;
+  }
+  .fact-list li::before { content:'•'; color: var(--accent); flex-shrink:0; }
+  .fact-list li:last-child { border-bottom: none; }
+
+  .tag-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tag {
+    padding: 4px 10px; border-radius: 20px; font-size: 11px; font-family: var(--font-mono);
+    background: rgba(124,92,252,.12); border: 1px solid rgba(124,92,252,.25); color: var(--accent);
+  }
+
+  /* Outline panel */
+  .outline-section { margin-bottom: 14px; }
+  .outline-heading { font-size: 13px; font-weight: 700; color: var(--accent2); margin-bottom: 6px; }
+  .outline-points { list-style: none; }
+  .outline-points li {
+    font-size: 12px; color: var(--muted); padding: 3px 0 3px 14px;
+    position: relative; line-height: 1.5;
+  }
+  .outline-points li::before { content:'→'; position:absolute; left:0; color: var(--border); }
+
+  /* Editor panel */
+  .change-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); line-height: 1.5;
+  }
+  .change-item:last-child { border-bottom: none; }
+  .change-item .ci-icon { color: var(--success); flex-shrink: 0; margin-top: 1px; }
+
+  /* SEO panel */
+  .seo-score-ring {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 18px;
+  }
+  .score-circle {
+    width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+    display: grid; place-items: center;
+    font-size: 20px; font-weight: 800;
+    background: conic-gradient(var(--accent) calc(var(--s, 75) * 1%), var(--surface2) 0);
+    position: relative;
+  }
+  .score-circle::after {
+    content: attr(data-score);
+    position: absolute; inset: 5px; border-radius: 50%;
+    background: var(--surface); display: grid; place-items: center;
+    font-size: 18px; font-weight: 800;
+  }
+  .seo-meta p { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .seo-meta strong { color: var(--text); font-size: 13px; }
+  .kw-chip {
+    display: inline-block; padding: 3px 10px; border-radius: 20px; margin: 3px;
+    font-size: 11px; font-family: var(--font-mono);
+    background: rgba(92,240,180,.1); border: 1px solid rgba(92,240,180,.25); color: var(--success);
+  }
+  .seo-suggestion {
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); display: flex; gap: 8px;
+  }
+  .seo-suggestion:last-child { border-bottom: none; }
+  .seo-suggestion .ss-icon { color: var(--warning); flex-shrink: 0; }
+
+  /* ── ARTICLE OUTPUT ────────────────────────────────────────── */
+  .article-panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden; margin-bottom: 20px;
+    animation: fadeIn .4s ease forwards; opacity: 0;
+  }
+  .article-header {
+    padding: 18px 24px; border-bottom: 1px solid var(--border);
+    background: var(--surface2); display: flex; align-items: center; gap: 12px;
+  }
+  .article-header h3 { font-size: 15px; font-weight: 700; }
+  .article-header .ah-badge {
+    margin-left: auto; padding: 5px 12px; border-radius: 20px;
+    font-size: 11px; font-family: var(--font-mono);
+    background: rgba(92,240,180,.12); border: 1px solid rgba(92,240,180,.25); color: var(--success);
+  }
+  .article-body {
+    padding: 28px 32px; max-height: 520px; overflow-y: auto;
+    font-family: var(--font-body); font-size: 17px; line-height: 1.75; color: var(--text);
+  }
+  .article-body h1, .article-body h2, .article-body h3 {
+    font-family: var(--font-head); margin: 24px 0 12px;
+    color: var(--text); font-weight: 700;
+  }
+  .article-body h1 { font-size: 28px; }
+  .article-body h2 { font-size: 21px; }
+  .article-body h3 { font-size: 17px; color: var(--accent2); }
+  .article-body p  { margin-bottom: 16px; }
+  .article-body strong { color: var(--accent); font-family: var(--font-head); }
+  .article-body ul, .article-body ol { padding-left: 24px; margin-bottom: 16px; }
+  .article-body li { margin-bottom: 6px; }
+  .article-body::-webkit-scrollbar { width: 4px; }
+  .article-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .article-footer {
+    padding: 16px 24px; border-top: 1px solid var(--border);
+    display: flex; gap: 10px; background: var(--surface2);
+  }
+  .btn-copy, .btn-dl {
+    padding: 10px 18px; border-radius: 10px; border: none;
+    font-family: var(--font-head); font-weight: 600; font-size: 13px;
+    cursor: pointer; transition: all .15s;
+  }
+  .btn-copy {
+    background: rgba(124,92,252,.15); border: 1px solid rgba(124,92,252,.3);
+    color: var(--accent);
+  }
+  .btn-copy:hover { background: rgba(124,92,252,.25); }
+  .btn-dl {
+    background: rgba(92,240,180,.12); border: 1px solid rgba(92,240,180,.25);
+    color: var(--success);
+  }
+  .btn-dl:hover { background: rgba(92,240,180,.22); }
+
+  /* ── STATUS LOG ────────────────────────────────────────────── */
+  .log-panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden; margin-bottom: 40px;
+    display: none;
+  }
+  .log-panel.show { display: block; }
+  .log-header {
+    padding: 12px 18px; border-bottom: 1px solid var(--border);
+    background: var(--surface2); display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-family: var(--font-mono); color: var(--muted);
+  }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: pulse 1.5s infinite; }
+  .log-body { padding: 14px 18px; max-height: 200px; overflow-y: auto; }
+  .log-line {
+    font-family: var(--font-mono); font-size: 12px; line-height: 2;
+    border-bottom: 1px solid transparent;
+  }
+  .log-line .ts   { color: var(--muted); margin-right: 12px; }
+  .log-line .msg  { color: var(--text); }
+  .log-line.info  .msg { color: var(--accent); }
+  .log-line.ok    .msg { color: var(--success); }
+  .log-line.warn  .msg { color: var(--warning); }
+  .log-line.error .msg { color: var(--error); }
+
+  /* ── SKELETON / SHIMMER ────────────────────────────────────── */
+  .shimmer {
+    background: linear-gradient(90deg, var(--surface2) 25%, var(--surface) 37%, var(--surface2) 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.4s ease infinite;
+    border-radius: 6px; height: 14px; margin: 8px 0;
+  }
+  @keyframes shimmer { 0%{background-position:100% 50%} 100%{background-position:0% 50%} }
+
+  /* ── HIDDEN UTIL ───────────────────────────────────────────── */
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-mark">⚡</div>
+    <div class="logo-text">
+      <h1>ContentForge</h1>
+      <span>MULTI-AGENT PIPELINE v2.0</span>
+    </div>
+    <div class="badge">5 AGENTS · FREE · LOCAL</div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <h2>Generate content with<br><span>5 specialized AI agents</span></h2>
+    <p>Research → Outline → Write → Edit → SEO Optimize — fully automated.</p>
+    <div class="input-group">
+      <input id="topicInput" type="text" placeholder="Enter any topic (e.g. 'The future of renewable energy')" />
+      <button class="btn-run" id="runBtn" onclick="startPipeline()">▶ Run Pipeline</button>
+    </div>
+  </section>
+
+  <!-- AGENTS ROW -->
+  <div class="section-label">pipeline agents</div>
+  <div class="agents-row">
+
+    <div class="agent-card" id="card-0" style="--card-color:#7c5cfc">
+      <div class="agent-status-dot"></div>
+      <span class="agent-icon">🔍</span>
+      <div class="agent-num">AGENT 01</div>
+      <div class="agent-name">Research Agent</div>
+      <div class="agent-desc">Gathers facts, angles & audience insights</div>
+    </div>
+
+    <div class="agent-card" id="card-1" style="--card-color:#fc5c7d">
+      <div class="agent-status-dot"></div>
+      <span class="agent-icon">🗂️</span>
+      <div class="agent-num">AGENT 02</div>
+      <div class="agent-name">Outline Agent</div>
+      <div class="agent-desc">Builds structured content architecture</div>
+    </div>
+
+    <div class="agent-card" id="card-2" style="--card-color:#5cf0b4">
+      <div class="agent-status-dot"></div>
+      <span class="agent-icon">✍️</span>
+      <div class="agent-num">AGENT 03</div>
+      <div class="agent-name">Writer Agent</div>
+      <div class="agent-desc">Drafts full article from outline</div>
+    </div>
+
+    <div class="agent-card" id="card-3" style="--card-color:#ffd166">
+      <div class="agent-status-dot"></div>
+      <span class="agent-icon">✅</span>
+      <div class="agent-num">AGENT 04</div>
+      <div class="agent-name">Editor Agent</div>
+      <div class="agent-desc">Refines grammar, clarity & flow</div>
+    </div>
+
+    <div class="agent-card" id="card-4" style="--card-color:#56ccf2">
+      <div class="agent-status-dot"></div>
+      <span class="agent-icon">📈</span>
+      <div class="agent-num">AGENT 05</div>
+      <div class="agent-name">SEO Optimizer</div>
+      <div class="agent-desc">Generates metadata & optimization tips</div>
+    </div>
+
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-header">
+      <span class="step-label" id="stepLabel">Initializing...</span>
+      <span class="pct" id="pctLabel">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <!-- LOG -->
+  <div class="log-panel" id="logPanel">
+    <div class="log-header"><div class="log-dot"></div> AGENT LOG</div>
+    <div class="log-body" id="logBody"></div>
+  </div>
+
+  <!-- OUTPUT PANELS (hidden until run) -->
+  <div id="outputSection" class="hidden">
+
+    <div class="section-label">agent outputs</div>
+    <div class="output-grid">
+
+      <!-- Research Panel -->
+      <div class="panel" id="panelResearch">
+        <div class="panel-header">
+          <span class="ph-icon">🔍</span>
+          <span class="ph-title">Research Agent Output</span>
+          <span class="ph-tag">AGENT 01</span>
+        </div>
+        <div class="panel-body" id="researchBody"></div>
+      </div>
+
+      <!-- Outline Panel -->
+      <div class="panel" id="panelOutline">
+        <div class="panel-header">
+          <span class="ph-icon">🗂️</span>
+          <span class="ph-title">Outline Agent Output</span>
+          <span class="ph-tag">AGENT 02</span>
+        </div>
+        <div class="panel-body" id="outlineBody"></div>
+      </div>
+
+      <!-- Editor Panel -->
+      <div class="panel" id="panelEditor">
+        <div class="panel-header">
+          <span class="ph-icon">✅</span>
+          <span class="ph-title">Editor Agent Output</span>
+          <span class="ph-tag">AGENT 04</span>
+        </div>
+        <div class="panel-body" id="editorBody"></div>
+      </div>
+
+      <!-- SEO Panel -->
+      <div class="panel" id="panelSEO">
+        <div class="panel-header">
+          <span class="ph-icon">📈</span>
+          <span class="ph-title">SEO Optimizer Output</span>
+          <span class="ph-tag">AGENT 05</span>
+        </div>
+        <div class="panel-body" id="seoBody"></div>
+      </div>
+
+    </div><!-- /output-grid -->
+
+    <!-- FINAL ARTICLE -->
+    <div class="section-label">final article</div>
+    <div class="article-panel" id="articlePanel">
+      <div class="article-header">
+        <span>📄</span>
+        <h3 id="articleTitle">Generated Article</h3>
+        <span class="ah-badge">✓ COMPLETE</span>
+      </div>
+      <div class="article-body" id="articleBody"></div>
+      <div class="article-footer">
+        <button class="btn-copy" onclick="copyArticle()">📋 Copy</button>
+        <button class="btn-dl"   onclick="downloadArticle()">⬇ Download .md</button>
+      </div>
+    </div>
+
+  </div><!-- /outputSection -->
+
+</div><!-- /wrap -->
+
+<script>
+/* ── CONFIG ─────────────────────────────────────────────────────────── */
+const API_BASE = 'http://localhost:5000';   // Change if your server is elsewhere
+
+/* ── STATE ──────────────────────────────────────────────────────────── */
+let finalArticle = '';
+let currentTopic = '';
+
+/* ── LOG UTIL ───────────────────────────────────────────────────────── */
+function log(msg, type='info'){
+  const lb = document.getElementById('logBody');
+  const now = new Date().toLocaleTimeString('en',{hour12:false});
+  const el = document.createElement('div');
+  el.className = `log-line ${type}`;
+  el.innerHTML = `<span class="ts">${now}</span><span class="msg">${msg}</span>`;
+  lb.appendChild(el);
+  lb.scrollTop = lb.scrollHeight;
+}
+
+/* ── PROGRESS ───────────────────────────────────────────────────────── */
+function setProgress(pct, label){
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('pctLabel').textContent = pct+'%';
+  document.getElementById('stepLabel').textContent = label;
+}
+
+/* ── CARD STATE ─────────────────────────────────────────────────────── */
+function setCard(idx, state){ // state: idle | active | done
+  const c = document.getElementById('card-'+idx);
+  c.classList.remove('active','done');
+  if(state !== 'idle') c.classList.add(state);
+}
+
+/* ── MARKDOWN → HTML (simple) ───────────────────────────────────────── */
+function mdToHtml(md){
+  return md
+    .replace(/^# (.+)/gm,'<h1>$1</h1>')
+    .replace(/^## (.+)/gm,'<h2>$1</h2>')
+    .replace(/^### (.+)/gm,'<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,'<em>$1</em>')
+    .replace(/^\- (.+)/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+    .replace(/\n\n/g,'</p><p>')
+    .replace(/^(?!<[h|u|l])/gm,'<p>$1')
+    .replace(/(?<![>])$/gm,'</p>');
+}
+
+/* ── RENDER RESEARCH ────────────────────────────────────────────────── */
+function renderResearch(data){
+  const b = document.getElementById('researchBody');
+  const facts = (data.facts||[]).map(f=>`<li>${f}</li>`).join('');
+  const tags  = (data.trending_subtopics||[]).map(t=>`<span class="tag">${t}</span>`).join('');
+  b.innerHTML = `
+    <div style="font-size:11px;font-family:var(--font-mono);color:var(--muted);margin-bottom:8px">
+      AUDIENCE: <span style="color:var(--accent2)">${data.audience||'general'}</span>
+    </div>
+    <ul class="fact-list">${facts}</ul>
+    ${tags ? `<div style="margin-top:12px;font-size:11px;font-family:var(--font-mono);color:var(--muted);margin-bottom:6px">TRENDING</div><div class="tag-wrap">${tags}</div>` : ''}
+  `;
+}
+
+/* ── RENDER OUTLINE ─────────────────────────────────────────────────── */
+function renderOutline(data){
+  const b = document.getElementById('outlineBody');
+  const secs = (data.sections||[]).map(s=>`
+    <div class="outline-section">
+      <div class="outline-heading">${s.heading}</div>
+      <ul class="outline-points">${(s.key_points||[]).map(p=>`<li>${p}</li>`).join('')}</ul>
+    </div>
+  `).join('');
+  b.innerHTML = `
+    <div style="font-size:14px;font-weight:700;color:var(--accent2);margin-bottom:14px">${data.title||currentTopic}</div>
+    ${secs}
+  `;
+}
+
+/* ── RENDER EDITOR ──────────────────────────────────────────────────── */
+function renderEditor(data){
+  const b = document.getElementById('editorBody');
+  const changes = (data.changes_made||[]).map(c=>`
+    <div class="change-item"><span class="ci-icon">✓</span><span>${c}</span></div>
+  `).join('');
+  b.innerHTML = `
+    <div style="font-size:11px;font-family:var(--font-mono);color:var(--muted);margin-bottom:12px">${(data.changes_made||[]).length} improvements applied</div>
+    ${changes || '<div style="color:var(--muted);font-size:12px">Article looks great — minimal changes needed.</div>'}
+  `;
+}
+
+/* ── RENDER SEO ─────────────────────────────────────────────────────── */
+function renderSEO(data){
+  const b = document.getElementById('seoBody');
+  const score = data.seo_score||75;
+  const kws = (data.secondary_keywords||[]).map(k=>`<span class="kw-chip">${k}</span>`).join('');
+  const sugs = (data.suggestions||[]).map(s=>`
+    <div class="seo-suggestion"><span class="ss-icon">⚡</span><span>${s}</span></div>
+  `).join('');
+  b.innerHTML = `
+    <div class="seo-score-ring">
+      <div class="score-circle" style="--s:${score}" data-score="${score}"></div>
+      <div class="seo-meta">
+        <strong>SEO Score</strong>
+        <p>Readability: ${data.readability_score||'Good'}</p>
+        <p>Focus: <em style="color:var(--accent)">${data.focus_keyword||currentTopic}</em></p>
+      </div>
+    </div>
+    <div style="font-size:11px;font-family:var(--font-mono);color:var(--muted);margin-bottom:6px">META TITLE</div>
+    <div style="font-size:13px;margin-bottom:12px">${data.meta_title||''}</div>
+    <div style="font-size:11px;font-family:var(--font-mono);color:var(--muted);margin-bottom:6px">META DESCRIPTION</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">${data.meta_description||''}</div>
+    ${kws ? `<div style="margin-bottom:12px">${kws}</div>` : ''}
+    ${sugs}
+  `;
+}
+
+/* ── MAIN PIPELINE ──────────────────────────────────────────────────── */
+async function startPipeline(){
+  const topic = document.getElementById('topicInput').value.trim();
+  if(!topic){ alert('Please enter a topic!'); return; }
+  currentTopic = topic;
+
+  // Reset UI
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('runBtn').textContent = '⏳ Running...';
+  document.getElementById('progressWrap').classList.add('show');
+  document.getElementById('logPanel').classList.add('show');
+  document.getElementById('logBody').innerHTML = '';
+  document.getElementById('outputSection').classList.add('hidden');
+  [0,1,2,3,4].forEach(i=>setCard(i,'idle'));
+
+  log(`Starting pipeline for: "${topic}"`, 'info');
+
+  try {
+    // ── Show live agent progression while waiting for API ──
+    const steps = [
+      {idx:0, label:'Research Agent — gathering facts...', pct:10},
+      {idx:1, label:'Outline Agent — structuring content...', pct:30},
+      {idx:2, label:'Writer Agent — drafting article...', pct:55},
+      {idx:3, label:'Editor Agent — refining draft...', pct:75},
+      {idx:4, label:'SEO Optimizer — generating metadata...', pct:90},
+    ];
+
+    // Fire the real API call (all agents run server-side)
+    const apiPromise = fetch(`${API_BASE}/api/generate`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({topic})
+    }).then(r=>r.json());
+
+    // Animate cards while waiting
+    for(const s of steps){
+      setCard(s.idx,'active');
+      setProgress(s.pct, s.label);
+      log(s.label, 'info');
+      await delay(1800);
+      setCard(s.idx,'done');
+      log(`✓ ${steps[s.idx]?.label?.split('—')[0]?.trim()} complete`, 'ok');
+    }
+
+    setProgress(95,'Assembling final output...');
+    const data = await apiPromise;
+
+    if(data.error) throw new Error(data.error);
+
+    // ── Render outputs ──
+    const researchStep = data.steps?.find(s=>s.agent==='Research Agent');
+    const outlineStep  = data.steps?.find(s=>s.agent==='Outline Agent');
+    const editorStep   = data.steps?.find(s=>s.agent==='Editor Agent');
+    const seoStep      = data.steps?.find(s=>s.agent==='SEO Optimizer');
+
+    if(researchStep?.output) renderResearch(researchStep.output);
+    if(outlineStep?.output)  renderOutline(outlineStep.output);
+    if(editorStep?.output)   renderEditor(editorStep.output);
+    if(seoStep?.output)      renderSEO(seoStep.output);
+
+    // Article
+    finalArticle = data.final_article || '';
+    const titleEl = document.getElementById('articleTitle');
+    const outlineData = outlineStep?.output;
+    titleEl.textContent = outlineData?.title || topic;
+    document.getElementById('articleBody').innerHTML = mdToHtml(finalArticle);
+
+    document.getElementById('outputSection').classList.remove('hidden');
+    setProgress(100,'✓ Pipeline complete!');
+    log('🎉 All 5 agents completed successfully!', 'ok');
+
+  } catch(err){
+    log('ERROR: '+err.message, 'error');
+    setProgress(0,'Pipeline failed — check log');
+    alert('Error: '+err.message+'\n\nMake sure your Flask server is running on localhost:5000');
+  } finally {
+    document.getElementById('runBtn').disabled = false;
+    document.getElementById('runBtn').textContent = '▶ Run Pipeline';
+  }
+}
+
+/* ── COPY / DOWNLOAD ────────────────────────────────────────────────── */
+function copyArticle(){
+  navigator.clipboard.writeText(finalArticle).then(()=>{
+    const btn = document.querySelector('.btn-copy');
+    btn.textContent = '✓ Copied!';
+    setTimeout(()=>btn.textContent='📋 Copy', 2000);
+  });
+}
+
+function downloadArticle(){
+  const blob = new Blob([finalArticle],{type:'text/markdown'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (currentTopic.replace(/\s+/g,'-').toLowerCase()||'article')+'.md';
+  a.click();
+}
+
+/* ── ENTER KEY ──────────────────────────────────────────────────────── */
+document.getElementById('topicInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter') startPipeline();
+});
+
+function delay(ms){ return new Promise(r=>setTimeout(r,ms)); }
+</script>
+</body>
+</html>
